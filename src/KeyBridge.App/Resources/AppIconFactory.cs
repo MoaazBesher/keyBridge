@@ -11,6 +11,22 @@ internal static class AppIconFactory
 
     public static Icon CreateTrayIcon(bool enabled)
     {
+        if (enabled)
+        {
+            try
+            {
+                var exeIcon = Icon.ExtractAssociatedIcon(Application.ExecutablePath);
+                if (exeIcon is not null)
+                {
+                    return exeIcon;
+                }
+            }
+            catch
+            {
+                // Fall back to programmatic icon below.
+            }
+        }
+
         using var bmp = new Bitmap(32, 32);
         using var g = Graphics.FromImage(bmp);
         g.SmoothingMode = SmoothingMode.AntiAlias;

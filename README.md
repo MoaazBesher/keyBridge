@@ -1,8 +1,10 @@
 <div align="center">
 
-![KeyBridge Banner](docs/images/banner.png)
+<img src="docs/images/logo.png" alt="KeyBridge Logo" width="132" />
 
 # KeyBridge
+
+![KeyBridge Banner](docs/images/banner.png)
 
 **Instant, lightweight Windows keyboard layout converter for mistyped Arabic ↔ English text.**
 
