@@ -1,0 +1,394 @@
+# Project: KeyBridge – Windows Keyboard Layout Converter
+
+Act as a Senior Windows Desktop Software Engineer and Software Architect.
+
+Your task is to design and build a professional, lightweight Windows desktop utility called **KeyBridge** (working name).
+
+The application solves a common typing problem: users sometimes type Arabic while their keyboard is set to English, or type English while their keyboard is set to Arabic.
+
+Instead of deleting and rewriting the text, users should be able to convert already-written text into the corresponding keyboard layout instantly using a global keyboard shortcut.
+
+## 1. Technology Stack
+
+Use:
+
+- C# as the primary programming language.
+- .NET with a suitable stable Windows-compatible version.
+- Windows Forms for the desktop interface.
+- Windows Native APIs (P/Invoke) whenever necessary.
+- JSON for application settings and configuration.
+- Windows System Tray for background operation.
+
+Keep the application lightweight, efficient, and maintainable.
+
+Avoid unnecessary dependencies, large frameworks, browser-based UI technologies, and background services that consume resources without a reason.
+
+## 2. Core Functionality
+
+The application must support two conversion modes:
+
+### A. Selected Text Conversion
+- The user selects any text inside an application.
+- Presses the configured global conversion shortcut.
+- The selected text is converted to the corresponding keyboard layout.
+- The converted text replaces the original selection.
+- Preserve the cursor position and selection behavior as much as possible.
+
+### B. Current Line Conversion
+- The user can convert the current line without manually selecting it.
+- Support both visual lines and logical lines.
+- Allow the user to choose the preferred behavior in settings.
+- Handle multiline text and line boundaries carefully.
+
+Important: Do not pretend that every Windows application exposes its current line through a universal API. Implement the most reliable approach available and provide appropriate fallbacks.
+
+## 3. Keyboard Layout Conversion Engine
+
+This is the most important component of the project.
+
+Implement a reliable keyboard-layout mapping engine.
+
+The application must convert characters based on their physical keyboard key positions, not dictionary translation.
+
+Examples:
+
+- Arabic `اثممخ` → English `hello`
+- English `h.d;` → Arabic `ازيك`
+
+Requirements:
+
+- Bidirectional Arabic ↔ English conversion.
+- Support English US and Arabic 101 initially.
+- Design the architecture to support additional keyboard layouts.
+- Support uppercase and lowercase characters.
+- Handle punctuation, symbols, numbers, and special characters correctly.
+- Preserve spaces, tabs, and line breaks.
+- Preserve unsupported characters safely.
+- Support mixed Arabic and English text without unnecessarily modifying unaffected characters.
+
+Do not hardcode the entire application around one keyboard layout.
+
+Create a flexible layout profile system.
+
+## 4. Global Keyboard Shortcuts
+
+The application must work regardless of which application currently has focus.
+
+Implement global hotkey registration using Windows APIs such as RegisterHotKey.
+
+Requirements:
+
+- Configurable conversion shortcut.
+- Configurable undo shortcut.
+- Configurable application enable/disable shortcut.
+- Configurable shortcut for opening settings.
+- Detect shortcut conflicts and handle registration failures gracefully.
+
+Do not use continuous keyboard polling.
+
+Do not implement a keylogger.
+
+Only capture the explicitly registered shortcuts.
+
+## 5. Text Replacement and Clipboard Management
+
+Implement a reliable text replacement system.
+
+Possible approach:
+
+1. Save the existing clipboard contents.
+2. Copy the selected text.
+3. Read the copied text.
+4. Convert it using the mapping engine.
+5. Place the converted text into the clipboard.
+6. Paste it into the original location.
+7. Restore the previous clipboard contents safely.
+
+Requirements:
+
+- Preserve the user's original clipboard whenever possible.
+- Handle clipboard failures and timeouts.
+- Avoid losing the original text.
+- Handle applications where copy/paste is unavailable.
+- Consider alternative approaches such as Windows UI Automation and SendInput when appropriate.
+- Avoid destructive operations if the text cannot be retrieved or replaced reliably.
+
+The clipboard must never be overwritten permanently without a reason.
+
+## 6. Conversion Behavior Settings
+
+Provide configurable behavior after conversion:
+
+1. Convert the text only and keep the current keyboard language.
+2. Convert the text and switch to the target keyboard language.
+3. Convert the text and restore the original keyboard language.
+4. Allow the user to configure the preferred behavior.
+
+Use appropriate Windows keyboard-layout APIs.
+
+## 7. Keyboard Layout Management
+
+Implement a layout management system.
+
+Requirements:
+
+- Detect installed keyboard layouts.
+- Identify their language and layout identifiers.
+- Allow users to select source and target layouts.
+- Support multiple Arabic and English layouts.
+- Allow users to create and manage layout pairs.
+- Avoid assuming every computer uses the same keyboard configuration.
+
+Investigate Windows APIs such as:
+
+- GetKeyboardLayoutList
+- GetKeyboardLayout
+- LoadKeyboardLayout
+- ActivateKeyboardLayout
+- ToUnicodeEx
+
+Use the appropriate API for each operation.
+
+## 8. ALWAYS-ON BACKGROUND OPERATION
+
+This is a critical requirement.
+
+The application must operate continuously in the Windows background.
+
+Expected behavior:
+
+- Automatically start with Windows.
+- Run without displaying a console window.
+- Start minimized in the background.
+- Display an icon in the Windows System Tray.
+- Keep the global keyboard shortcuts active even when the settings window is closed.
+- Closing the main window must NOT terminate the application.
+- Closing the window should minimize/hide the application to the System Tray.
+- Provide a tray context menu with:
+  - Enable / Disable conversion.
+  - Open Settings.
+  - Show application status.
+  - Exit application.
+
+Only the explicit Exit command should terminate the application.
+
+Additional requirements:
+
+- Prevent multiple application instances.
+- Register and unregister global shortcuts safely.
+- Handle Windows session shutdown and restart.
+- Recover gracefully from unexpected errors.
+- Allow startup behavior to be configured.
+- Do not require administrator privileges unless absolutely necessary.
+
+Prefer Windows Startup registration or another lightweight and reliable startup mechanism over installing a permanent Windows Service.
+
+## 9. Application Settings Interface
+
+Create a clean, modern, professional Windows desktop interface.
+
+Organize settings into these sections:
+
+### General
+- Start with Windows.
+- Run in background.
+- Show System Tray icon.
+- Launch minimized.
+- Enable / Disable application.
+
+### Conversion
+- Selected text.
+- Current line.
+- Visual line / Logical line.
+- Default conversion behavior.
+- Text preservation options.
+
+### Languages & Layouts
+- Source keyboard layout.
+- Target keyboard layout.
+- Automatic layout detection.
+- Manage layout profiles.
+
+### Keyboard Shortcuts
+- Convert text.
+- Undo conversion.
+- Enable / Disable.
+- Open settings.
+
+### After Conversion
+- Keep current keyboard language.
+- Switch to target language.
+- Restore original keyboard language.
+
+### Notifications
+- Silent operation.
+- Small success notification.
+- Optional sound.
+- Error notifications.
+
+## 10. Performance Requirements
+
+Performance is a major design priority.
+
+The application must:
+
+- Consume minimal RAM.
+- Have negligible CPU usage while idle.
+- Avoid continuous polling.
+- Avoid unnecessary background threads.
+- Avoid unnecessary timers.
+- Load resources only when needed.
+- Use event-driven architecture.
+- Avoid unnecessary network activity.
+- Remain responsive during conversion.
+
+Measure actual RAM and CPU consumption during development rather than inventing performance figures.
+
+Consider Native AOT or other deployment optimizations only after verifying compatibility with the selected Windows APIs and libraries.
+
+## 11. Project Architecture
+
+Keep the code modular and maintainable.
+
+Suggested structure:
+
+KeyboardConverter/
+  src/
+    KeyboardConverter.App/
+    KeyboardConverter.Core/
+    KeyboardConverter.Windows/
+    KeyboardConverter.Tests/
+
+Separate:
+
+- Conversion engine.
+- Keyboard mapping.
+- Layout detection.
+- Text processing.
+- Clipboard management.
+- Global hotkey management.
+- Windows integration.
+- Settings management.
+- System Tray management.
+- Startup management.
+- User interface.
+
+Do not put the entire application into one massive class.
+
+## 12. Undo Support
+
+Implement an optional undo feature.
+
+Requirements:
+
+- Store enough information to reverse the most recent successful conversion.
+- Restore the original text in the same location when possible.
+- Avoid maintaining a permanent history of user text.
+- Handle cases where the original application or selection is no longer available.
+
+## 13. Privacy and Security
+
+The application must:
+
+- Never collect or transmit typed text.
+- Never record general keyboard input.
+- Never send user content to external servers.
+- Avoid unnecessary permissions.
+- Store settings locally.
+- Avoid storing conversion history by default.
+
+## 14. Testing Requirements
+
+Test the application with:
+
+- Windows Notepad.
+- Microsoft Word.
+- Visual Studio Code.
+- Google Chrome.
+- Microsoft Edge.
+- Telegram Desktop.
+- Standard Windows text fields.
+
+Test:
+
+- Arabic to English.
+- English to Arabic.
+- Selected text conversion.
+- Current line conversion.
+- Mixed-language text.
+- Numbers and punctuation.
+- Clipboard preservation.
+- Keyboard layout switching.
+- Global shortcuts.
+- Background operation.
+- Windows startup.
+- Multiple application instances.
+- Error recovery.
+
+Document applications and text fields that have compatibility limitations.
+
+## 15. Development Workflow
+
+IMPORTANT:
+
+Do not attempt to build the entire application in one untested step.
+
+Follow this development order:
+
+Phase 1: Inspect the development environment and create the solution architecture.
+
+Phase 2: Implement the keyboard mapping engine and write unit tests.
+
+Phase 3: Implement Windows global hotkeys.
+
+Phase 4: Implement selected-text conversion and safe clipboard replacement.
+
+Phase 5: Implement current-line conversion with reliable fallback mechanisms.
+
+Phase 6: Implement keyboard layout detection and switching.
+
+Phase 7: Implement settings and persistent JSON configuration.
+
+Phase 8: Implement System Tray and always-on background operation.
+
+Phase 9: Implement Windows startup integration.
+
+Phase 10: Perform compatibility, performance, and reliability testing.
+
+Phase 11: Prepare a production Release build and installer.
+
+After each phase:
+
+- Build the project.
+- Run relevant tests.
+- Fix compilation errors.
+- Verify actual behavior.
+- Update the project documentation.
+
+Do not silently skip incomplete requirements.
+
+Do not create fake functionality or UI controls that do not actually work.
+
+Do not claim universal compatibility without testing.
+
+## 16. Final Deliverable
+
+The final result must be a working Windows application, not just a visual prototype.
+
+Deliver:
+
+- Complete source code.
+- Organized solution.
+- Working background application.
+- Settings interface.
+- System Tray integration.
+- Keyboard conversion engine.
+- Configurable shortcuts.
+- Windows startup integration.
+- Unit tests.
+- Build and installation instructions.
+- Release executable and installer.
+
+Prioritize reliability, speed, low resource consumption, and compatibility over unnecessary visual effects.
+
+Start by inspecting the environment and proposing the implementation architecture. Then begin Phase 1 and proceed incrementally.
