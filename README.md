@@ -79,6 +79,21 @@ Instead of deleting and retyping everything, **KeyBridge** converts the text in-
 
 ---
 
+## Performance & Resource Footprint
+
+KeyBridge is built with native **Windows Forms + Win32 P/Invoke** (no Electron, Chromium, or background polling). Measured while running idle in the System Tray on Windows 11 x64:
+
+![KeyBridge Resource Usage](docs/images/resource-usage.png)
+
+| Metric | Measured Value | Notes |
+| :--- | :--- | :--- |
+| **Private RAM (Dedicated)** | **~17.9 MB** | Actual dedicated memory used by KeyBridge |
+| **Working Set RAM** | **~73.0 MB** | Includes shared Windows & .NET runtime DLLs |
+| **Idle CPU Usage** | **~0.00%** (`15.6 ms` / 5s) | Purely event-driven (`WM_HOTKEY` / hook); zero polling |
+| **App Binary Size** | **~266 KB** | `KeyBridge.exe` + `Core` + `Windows` assemblies |
+
+---
+
 ## Architecture
 
 ```text
