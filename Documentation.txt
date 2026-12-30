@@ -48,8 +48,9 @@ dotnet publish src\KeyBridge.App\KeyBridge.App.csproj -c Release -r win-x64 --no
 
 ## Measured Resource Usage (Release, Win11 x64)
 
-- Working Set RAM: ~49.1 MB (Private Bytes: ~12.4 MB)
-- Idle CPU: 0.00% (event-driven `WM_HOTKEY`, zero polling)
+- Working Set RAM (Task Manager): ~7.4 MB (trimmed after startup and Settings close)
+- Private Bytes: ~15.0 MB
+- Idle CPU: 0.00% (event-driven `WM_HOTKEY` / modifier hook, zero polling)
 
 ## Compatibility Notes & Limitations
 

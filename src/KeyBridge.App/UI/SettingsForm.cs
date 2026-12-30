@@ -67,10 +67,9 @@ internal sealed class SettingsForm : Form
 
     protected override void OnFormClosing(FormClosingEventArgs e)
     {
-        if (!AllowClose && e.CloseReason == CloseReason.UserClosing && _context.CurrentSettings.General.RunInBackground)
+        if (!AllowClose && e.CloseReason == CloseReason.UserClosing && !_context.CurrentSettings.General.RunInBackground)
         {
-            e.Cancel = true;
-            Hide();
+            _context.ExitApplication();
             return;
         }
 
@@ -110,7 +109,7 @@ internal sealed class SettingsForm : Form
         };
 
         var btnCancel = new Button { Text = "Close", Width = 90, Height = 30 };
-        btnCancel.Click += (_, _) => Hide();
+        btnCancel.Click += (_, _) => Close();
 
         var btnApply = new Button { Text = "Apply", Width = 90, Height = 30 };
         btnApply.Click += (_, _) => ApplyChanges();
@@ -119,7 +118,7 @@ internal sealed class SettingsForm : Form
         btnSave.Click += (_, _) =>
         {
             ApplyChanges();
-            Hide();
+            Close();
         };
 
         bottomPanel.Controls.Add(btnCancel);

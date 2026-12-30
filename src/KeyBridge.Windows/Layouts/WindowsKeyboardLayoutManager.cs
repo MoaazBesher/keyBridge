@@ -79,6 +79,20 @@ public sealed class WindowsKeyboardLayoutManager
 
     public nint GetForegroundWindowHandle() => User32.GetForegroundWindow();
 
+    public static void TrimWorkingSet()
+    {
+        try
+        {
+            GC.Collect(GC.MaxGeneration, GCCollectionMode.Optimized, blocking: false);
+            using var proc = System.Diagnostics.Process.GetCurrentProcess();
+            User32.SetProcessWorkingSetSize(proc.Handle, new nint(-1), new nint(-1));
+        }
+        catch
+        {
+            // Best-effort memory trim.
+        }
+    }
+
     public nint GetForegroundWindowLayout(nint foregroundHwnd)
     {
         if (foregroundHwnd == nint.Zero)

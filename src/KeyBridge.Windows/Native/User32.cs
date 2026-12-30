@@ -43,6 +43,10 @@ internal static class User32
         public nuint dwExtraInfo;
     }
 
+    [DllImport("kernel32.dll", SetLastError = true)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    public static extern bool SetProcessWorkingSetSize(nint hProcess, nint dwMinimumWorkingSetSize, nint dwMaximumWorkingSetSize);
+
     public const int WM_HOTKEY = 0x0312;
     public const uint WM_INPUTLANGCHANGEREQUEST = 0x0050;
     public const uint MOD_NOREPEAT = 0x4000;

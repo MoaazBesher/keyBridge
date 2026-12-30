@@ -33,6 +33,7 @@ internal sealed class KeyBridgeApplicationContext : ApplicationContext
     private readonly GlobalHotkeyManager _hotkeyManager = new();
     private readonly UpdateChecker _updateChecker = new();
     private readonly SingleInstanceGuard _instanceGuard;
+    private readonly SynchronizationContext? _uiSyncContext;
 
     private readonly NotifyIcon _trayIcon;
     private readonly ToolStripMenuItem _statusMenuItem;
@@ -50,6 +51,7 @@ internal sealed class KeyBridgeApplicationContext : ApplicationContext
     public KeyBridgeApplicationContext(SingleInstanceGuard instanceGuard, bool forceMinimized)
     {
         _instanceGuard = instanceGuard;
+        _uiSyncContext = SynchronizationContext.Current;
         _textService = new TextReplacementService(_engine, _clipboard);
         _layoutManager = new WindowsKeyboardLayoutManager(_layoutRegistry);
 
@@ -94,9 +96,9 @@ internal sealed class KeyBridgeApplicationContext : ApplicationContext
         SystemEvents.SessionEnding += OnSessionEnding;
         _instanceGuard.ListenForSecondaryLaunches(() =>
         {
-            if (_trayIcon.ContextMenuStrip?.InvokeRequired == true)
+            if (_uiSyncContext is not null)
             {
-                _trayIcon.ContextMenuStrip.BeginInvoke(ShowSettings);
+                _uiSyncContext.Post(_ => ShowSettings(), null);
             }
             else
             {
@@ -112,6 +114,19 @@ internal sealed class KeyBridgeApplicationContext : ApplicationContext
         if (_settings.General.CheckForUpdatesOnStartup)
         {
             _ = ScheduleStartupUpdateCheckAsync();
+        }
+        else
+        {
+            _ = ScheduleInitialTrimAsync();
+        }
+    }
+
+    private async Task ScheduleInitialTrimAsync()
+    {
+        await Task.Delay(1500);
+        if (!_exiting)
+        {
+            WindowsKeyboardLayoutManager.TrimWorkingSet();
         }
     }
 
@@ -179,6 +194,7 @@ internal sealed class KeyBridgeApplicationContext : ApplicationContext
         if (!_exiting)
         {
             await CheckForUpdatesAsync(manual: false);
+            WindowsKeyboardLayoutManager.TrimWorkingSet();
         }
     }
 
@@ -225,6 +241,11 @@ internal sealed class KeyBridgeApplicationContext : ApplicationContext
         if (_settingsForm is null || _settingsForm.IsDisposed)
         {
             _settingsForm = new SettingsForm(this);
+            _settingsForm.FormClosed += (_, _) =>
+            {
+                _settingsForm = null;
+                WindowsKeyboardLayoutManager.TrimWorkingSet();
+            };
         }
 
         if (!_settingsForm.Visible)

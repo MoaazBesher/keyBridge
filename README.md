@@ -73,7 +73,7 @@ Instead of deleting and retyping everything, **KeyBridge** converts the text in-
 - **Physical-Key Mapping Engine**: Built-in `English (US)`, `English (UK)`, `Arabic (101)`, and `Arabic (102)` profiles (including Arabic multi-character keys `لا`, `لآ`, `لأ`, `لإ`), plus automatic detection of other installed Windows keyboard layouts via `ToUnicodeEx`.
 - **Bidirectional Auto-Detection**: Automatically detects whether the selected text is Arabic → English or English → Arabic without altering unaffected mixed-language words.
 - **Safe Clipboard Preservation**: Snapshots your existing clipboard (text, RTF, HTML, images, file drops) and restores it immediately after pasting.
-- **Always-On Background Operation**: Runs silently in the System Tray with zero polling (`0.00%` idle CPU, ~`12.4 MB` private RAM / ~`49 MB` working set), single-instance protection, and per-user Windows Startup (`HKCU\...\Run`, no admin rights required).
+- **Always-On Background Operation**: Runs silently in the System Tray with zero polling (`0.00%` idle CPU, ~`7.4 MB` Working Set / ~`15.0 MB` Private RAM), single-instance protection, and per-user Windows Startup (`HKCU\...\Run`, no admin rights required).
 - **Non-Intrusive Language Handling**: Never installs or adds extra keyboard languages to Windows; switches only between layouts already installed on your PC.
 - **Automatic Update Notifications**: Checks `version.json` in this repository on startup (or manually via Tray → *Check for Updates...*) and opens the GitHub Releases page when a new version is published.
 
@@ -87,9 +87,9 @@ KeyBridge is built with native **Windows Forms + Win32 P/Invoke** (no Electron, 
 
 | Metric | Measured Value | Notes |
 | :--- | :--- | :--- |
-| **Private RAM (Dedicated)** | **~17.9 MB** | Actual dedicated memory used by KeyBridge |
-| **Working Set RAM** | **~73.0 MB** | Includes shared Windows & .NET runtime DLLs |
-| **Idle CPU Usage** | **~0.00%** (`15.6 ms` / 5s) | Purely event-driven (`WM_HOTKEY` / hook); zero polling |
+| **Working Set RAM (Task Manager)** | **~7.4 MB** | Trimmed automatically after startup & when Settings closes |
+| **Private Commit RAM** | **~15.0 MB** | Dedicated process memory |
+| **Idle CPU Usage** | **0.00%** (`0 ms` / 3s) | Purely event-driven (`WM_HOTKEY` / hook); zero polling |
 | **App Binary Size** | **~266 KB** | `KeyBridge.exe` + `Core` + `Windows` assemblies |
 
 ---
