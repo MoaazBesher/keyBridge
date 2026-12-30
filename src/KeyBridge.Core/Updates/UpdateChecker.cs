@@ -8,10 +8,11 @@ public sealed record UpdateCheckResult(
     Version CurrentVersion,
     Version? LatestVersion = null,
     string? ReleaseUrl = null,
+    string? DownloadUrl = null,
     string? Notes = null);
 
 /// <summary>
-/// Checks the repository's version.json manifest for newer releases.
+/// Checks the repository's version.json manifest for newer releases and downloads updates.
 /// </summary>
 public sealed class UpdateChecker
 {
@@ -21,9 +22,12 @@ public sealed class UpdateChecker
     public const string DefaultReleasesUrl =
         "https://github.com/MoaazBesher/keyBridge/releases/latest";
 
+    public const string DefaultDownloadUrl =
+        "https://github.com/MoaazBesher/keyBridge/releases/latest/download/KeyBridge.exe";
+
     private static readonly HttpClient SharedHttpClient = new()
     {
-        Timeout = TimeSpan.FromSeconds(6)
+        Timeout = TimeSpan.FromSeconds(15)
     };
 
     public async Task<UpdateCheckResult> CheckForUpdatesAsync(
@@ -67,16 +71,70 @@ public sealed class UpdateChecker
                 ? urlProp.GetString()!
                 : DefaultReleasesUrl;
 
+            string downloadUrl = root.TryGetProperty("downloadUrl", out var dlProp) &&
+                                 !string.IsNullOrWhiteSpace(dlProp.GetString())
+                ? dlProp.GetString()!
+                : DefaultDownloadUrl;
+
             string notes = root.TryGetProperty("notes", out var notesProp)
                 ? notesProp.GetString() ?? string.Empty
                 : string.Empty;
 
             bool isNewer = latestVersion > NormalizeVersion(currentVersion);
-            return new UpdateCheckResult(true, isNewer, currentVersion, latestVersion, releaseUrl, notes);
+            return new UpdateCheckResult(true, isNewer, currentVersion, latestVersion, releaseUrl, downloadUrl, notes);
         }
         catch
         {
             return new UpdateCheckResult(false, false, currentVersion);
+        }
+    }
+
+    public async Task<bool> DownloadUpdateAsync(
+        string downloadUrl,
+        string destinationPath,
+        CancellationToken cancellationToken = default)
+    {
+        try
+        {
+            if (File.Exists(destinationPath) && new FileInfo(destinationPath).Length > 100_000)
+            {
+                return true;
+            }
+
+            string? dir = Path.GetDirectoryName(destinationPath);
+            if (!string.IsNullOrEmpty(dir))
+            {
+                Directory.CreateDirectory(dir);
+            }
+
+            using var response = await SharedHttpClient.GetAsync(
+                downloadUrl,
+                HttpCompletionOption.ResponseHeadersRead,
+                cancellationToken);
+            if (!response.IsSuccessStatusCode)
+            {
+                return false;
+            }
+
+            string tempPath = destinationPath + ".tmp";
+            await using (var src = await response.Content.ReadAsStreamAsync(cancellationToken))
+            await using (var dst = File.Create(tempPath))
+            {
+                await src.CopyToAsync(dst, cancellationToken);
+            }
+
+            if (new FileInfo(tempPath).Length < 100_000)
+            {
+                File.Delete(tempPath);
+                return false;
+            }
+
+            File.Move(tempPath, destinationPath, overwrite: true);
+            return true;
+        }
+        catch
+        {
+            return false;
         }
     }
 

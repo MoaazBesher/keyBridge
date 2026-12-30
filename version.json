@@ -1,5 +1,6 @@
 {
-  "version": "1.0.1",
+  "version": "1.0.0",
   "releaseUrl": "https://github.com/MoaazBesher/keyBridge/releases/latest",
-  "notes": "Test update notification."
+  "downloadUrl": "https://github.com/MoaazBesher/keyBridge/releases/latest/download/KeyBridge.exe",
+  "notes": "Initial production release of KeyBridge."
 }

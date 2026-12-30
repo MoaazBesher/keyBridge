@@ -43,9 +43,10 @@ internal sealed class KeyBridgeApplicationContext : ApplicationContext
     private HotkeyRegistrationResult _lastHotkeyResult = new([], []);
     private UndoRecord? _lastUndo;
     private SettingsForm? _settingsForm;
+    private UpdateNotificationForm? _updateForm;
     private Icon? _enabledIcon;
     private Icon? _disabledIcon;
-    private string? _pendingUpdateUrl;
+    private Version? _dismissedUpdateVersion;
     private bool _exiting;
 
     public KeyBridgeApplicationContext(SingleInstanceGuard instanceGuard, bool forceMinimized)
@@ -87,7 +88,6 @@ internal sealed class KeyBridgeApplicationContext : ApplicationContext
             Visible = _settings.General.ShowTrayIcon
         };
         _trayIcon.DoubleClick += (_, _) => ShowSettings();
-        _trayIcon.BalloonTipClicked += (_, _) => OpenPendingUpdateUrl();
 
         _hotkeyManager.HotkeyPressed += OnHotkeyPressed;
         ApplyHotkeys();
@@ -150,33 +150,26 @@ internal sealed class KeyBridgeApplicationContext : ApplicationContext
 
         if (result.IsUpdateAvailable && result.LatestVersion is not null)
         {
-            string url = result.ReleaseUrl ?? UpdateChecker.DefaultReleasesUrl;
-            _pendingUpdateUrl = url;
-
-            if (manual)
+            if (!manual && _dismissedUpdateVersion == result.LatestVersion)
             {
-                var answer = MessageBox.Show(
-                    $"A new version of KeyBridge (v{result.LatestVersion}) is available!\n\n" +
-                    $"Current version: v{currentVersion.ToString(3)}\n" +
-                    (string.IsNullOrWhiteSpace(result.Notes) ? "" : $"\n{result.Notes}\n") +
-                    "\nOpen the GitHub release page now?",
-                    "KeyBridge Update Available",
-                    MessageBoxButtons.YesNo,
-                    MessageBoxIcon.Information);
+                return;
+            }
 
-                if (answer == DialogResult.Yes)
-                {
-                    OpenUrl(url);
-                }
-            }
-            else
+            string releaseUrl = result.ReleaseUrl ?? UpdateChecker.DefaultReleasesUrl;
+            string downloadUrl = result.DownloadUrl ?? UpdateChecker.DefaultDownloadUrl;
+            string stagedPath = Path.Combine(
+                Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
+                "KeyBridge",
+                "updates",
+                $"KeyBridge-v{result.LatestVersion}.exe");
+
+            bool downloaded = await _updateChecker.DownloadUpdateAsync(downloadUrl, stagedPath);
+            if (_exiting)
             {
-                ShowBalloon(
-                    $"KeyBridge v{result.LatestVersion} Available",
-                    "Click here to open the GitHub release page and download the update.",
-                    ToolTipIcon.Info,
-                    6000);
+                return;
             }
+
+            ShowPinnedUpdateNotification(result.LatestVersion, result.Notes, releaseUrl, stagedPath, downloaded);
         }
         else if (manual)
         {
@@ -188,6 +181,67 @@ internal sealed class KeyBridgeApplicationContext : ApplicationContext
         }
     }
 
+    private void ShowPinnedUpdateNotification(
+        Version latestVersion,
+        string? notes,
+        string releaseUrl,
+        string stagedPath,
+        bool isDownloaded)
+    {
+        if (_updateForm is not null && !_updateForm.IsDisposed)
+        {
+            _updateForm.Close();
+            _updateForm.Dispose();
+        }
+
+        _updateForm = new UpdateNotificationForm(latestVersion, notes, isDownloaded);
+        _updateForm.ReleaseNotesRequested += (_, _) => OpenUrl(releaseUrl);
+        _updateForm.Dismissed += (_, _) => _dismissedUpdateVersion = latestVersion;
+        _updateForm.InstallRequested += (_, _) =>
+        {
+            if (isDownloaded && File.Exists(stagedPath))
+            {
+                ApplyDownloadedUpdateAndRestart(stagedPath);
+            }
+            else
+            {
+                OpenUrl(releaseUrl);
+            }
+        };
+        _updateForm.Show();
+    }
+
+    private void ApplyDownloadedUpdateAndRestart(string stagedExePath)
+    {
+        string? currentExe = Environment.ProcessPath;
+        if (string.IsNullOrWhiteSpace(currentExe) || !File.Exists(stagedExePath))
+        {
+            return;
+        }
+
+        int pid = Environment.ProcessId;
+        string escapedStaged = stagedExePath.Replace("'", "''");
+        string escapedTarget = currentExe.Replace("'", "''");
+
+        string script =
+            $"$p = Get-Process -Id {pid} -ErrorAction SilentlyContinue; " +
+            $"if ($p) {{ $p.WaitForExit(10000) | Out-Null }}; " +
+            $"Start-Sleep -Milliseconds 300; " +
+            $"Copy-Item -LiteralPath '{escapedStaged}' -Destination '{escapedTarget}' -Force; " +
+            $"Remove-Item -LiteralPath '{escapedStaged}' -Force -ErrorAction SilentlyContinue; " +
+            $"Start-Process -FilePath '{escapedTarget}' -ArgumentList '--minimized'";
+
+        Process.Start(new ProcessStartInfo
+        {
+            FileName = "powershell.exe",
+            Arguments = $"-NoProfile -WindowStyle Hidden -ExecutionPolicy Bypass -Command \"{script}\"",
+            CreateNoWindow = true,
+            UseShellExecute = false
+        });
+
+        ExitApplication();
+    }
+
     private async Task ScheduleStartupUpdateCheckAsync()
     {
         await Task.Delay(5000);
@@ -195,16 +249,6 @@ internal sealed class KeyBridgeApplicationContext : ApplicationContext
         {
             await CheckForUpdatesAsync(manual: false);
             WindowsKeyboardLayoutManager.TrimWorkingSet();
-        }
-    }
-
-    private void OpenPendingUpdateUrl()
-    {
-        if (!string.IsNullOrWhiteSpace(_pendingUpdateUrl))
-        {
-            string url = _pendingUpdateUrl;
-            _pendingUpdateUrl = null;
-            OpenUrl(url);
         }
     }
 
@@ -453,6 +497,12 @@ internal sealed class KeyBridgeApplicationContext : ApplicationContext
         _exiting = true;
         SystemEvents.SessionEnding -= OnSessionEnding;
         _hotkeyManager.Dispose();
+
+        if (_updateForm is not null && !_updateForm.IsDisposed)
+        {
+            _updateForm.Close();
+            _updateForm.Dispose();
+        }
 
         if (_settingsForm is not null && !_settingsForm.IsDisposed)
         {
